@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ウルトラマン カードゲーム</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Hiragino Sans', 'Meiryo', sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            color: #fff;
+        }
+        
+        .main-tabs { display: flex; background: rgba(0,0,0,0.5); padding: 10px; gap: 10px; position: sticky; top: 0; z-index: 100; flex-wrap: wrap; }
+        .main-tab { padding: 12px 25px; border: none; border-radius: 25px; cursor: pointer; font-weight: bold; font-size: 1em; transition: all 0.2s; background: rgba(255,255,255,0.1); color: #fff; }
+        .main-tab:hover { background: rgba(255,255,255,0.2); }
+        .main-tab.active { background: #ffd700; color: #000; }
+        .main-content { display: none; }
+        .main-content.active { display: block; }
+
+        .game-container { max-width: 1400px; margin: 0 auto; padding: 10px; }
+        .game-header { display: flex; justify-content: space-between; align-items: center; padding: 10px 20px; background: rgba(0,0,0,0.3); border-radius: 10px; margin-bottom: 10px; flex-wrap: wrap; gap: 10px; }
+        .game-title { font-size: 1.3em; color: #ffd700; }
+        .phase-indicator { background: linear-gradient(45deg, #e94560, #ff6b6b); padding: 8px 20px; border-radius: 20px; font-weight: bold; }
+        .turn-info { display: flex; gap: 10px; flex-wrap: wrap; }
+        .turn-badge { background: #4a90d9; padding: 5px 12px; border-radius: 15px; font-size: 0.85em; }
+        .player-area { background: rgba(0,0,0,0.2); border-radius: 15px; padding: 12px; margin-bottom: 10px; }
+        .player-area.opponent { border: 2px solid #e94560; }
+        .player-area.self { border: 2px solid #4a90d9; }
+        .player-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 10px; }
+        .player-name { font-size: 1.1em; font-weight: bold; }
+        .player-stats { display: flex; gap: 10px; flex-wrap: wrap; }
+        .stat { background: rgba(255,255,255,0.1); padding: 4px 10px; border-radius: 10px; font-size: 0.85em; }
+        .hand-area { display: flex; gap: 8px; flex-wrap: wrap; min-height: 100px; padding: 10px; background: rgba(0,0,0,0.2); border-radius: 10px; }
+        .card { width: 75px; height: 105px; border-radius: 6px; cursor: pointer; transition: all 0.2s; position: relative; flex-shrink: 0; }
+        .card:hover { transform: translateY(-8px); z-index: 10; }
+        .card.selected { box-shadow: 0 0 15px #ffd700; transform: translateY(-10px); }
+        .card-front { width: 100%; height: 100%; border-radius: 6px; display: flex; flex-direction: column; overflow: hidden; }
+        .card-back { width: 100%; height: 100%; background: linear-gradient(135deg, #2d2d44, #1a1a2e); border: 2px solid #4a4a6a; border-radius: 6px; display: flex; align-items: center; justify-content: center; }
+        .card-back::after { content: "U"; font-size: 1.8em; color: #ffd700; font-weight: bold; }
+        .card.hero .card-front { background: linear-gradient(135deg, #1e3c72, #2a5298); border: 2px solid #4a90d9; }
+        .card.monster .card-front { background: linear-gradient(135deg, #8b0000, #dc143c); border: 2px solid #ff6b6b; }
+        .card.scene .card-front { background: linear-gradient(135deg, #2e7d32, #4caf50); border: 2px solid #81c784; }
+        .card-header { background: rgba(0,0,0,0.5); padding: 2px 4px; font-size: 0.55em; font-weight: bold; }
+        .card-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 4px; }
+        .card-name { font-size: 0.5em; text-align: center; font-weight: bold; line-height: 1.2; }
+        .card-type { font-size: 0.4em; background: rgba(255,255,255,0.2); padding: 1px 5px; border-radius: 6px; margin-top: 2px; }
+        .card-footer { background: rgba(0,0,0,0.5); padding: 2px 4px; display: flex; justify-content: space-around; font-size: 0.45em; }
+        .bp-value { color: #ffd700; font-weight: bold; }
+        .card-effect-icon { position: absolute; bottom: 2px; right: 2px; font-size: 0.6em; background: rgba(0,0,0,0.7); padding: 1px 3px; border-radius: 3px; }
+        .effect-triggered { color: #ffd700; }
+        .effect-continuous { color: #4caf50; }
+        .effect-activated { color: #e94560; }
+        .battle-field { background: rgba(0,0,0,0.3); border-radius: 15px; padding: 15px; margin: 10px 0; }
+        .field-title { text-align: center; margin-bottom: 10px; color: #ffd700; font-size: 1.1em; }
+        .battle-areas { display: flex; gap: 15px; justify-content: center; flex-wrap: wrap; }
+        .battle-area { background: rgba(255,255,255,0.05); border: 2px dashed rgba(255,255,255,0.3); border-radius: 10px; padding: 10px; min-width: 120px; text-align: center; position: relative; }
+        .battle-area.active { border-color: #ffd700; box-shadow: 0 0 10px rgba(255,215,0,0.3); }
+        .round-number { font-size: 0.75em; color: #aaa; margin-bottom: 5px; }
+        .battle-slot { min-height: 130px; display: flex; flex-direction: column; align-items: center; justify-content: center; margin: 5px 0; }
+        .battle-slot.opponent { border-bottom: 2px solid rgba(233,69,96,0.5); padding-bottom: 5px; }
+        .battle-slot.self { border-top: 2px solid rgba(74,144,217,0.5); padding-top: 5px; }
+        .vs-indicator { color: #e94560; font-weight: bold; font-size: 0.85em; }
+        .battle-result { font-size: 0.7em; padding: 2px 8px; border-radius: 8px; margin-top: 5px; }
+        .battle-result.win { background: #4caf50; }
+        .battle-result.lose { background: #f44336; }
+        .battle-result.draw { background: #ff9800; }
+        .scene-area { background: rgba(0,0,0,0.3); border-radius: 10px; padding: 12px; margin: 10px 0; display: flex; justify-content: center; gap: 30px; flex-wrap: wrap; }
+        .scene-slot { min-width: 120px; min-height: 90px; border: 2px dashed rgba(255,255,255,0.3); border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-direction: column; }
+        .scene-slot.has-card { border-style: solid; border-color: #4caf50; }
+        .scene-label { font-size: 0.7em; color: #aaa; margin-top: 5px; }
+        .card.horizontal { transform: rotate(90deg); }
+        .stack-indicator { position: absolute; top: -6px; right: -6px; background: #ffd700; color: #000; width: 18px; height: 18px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.65em; font-weight: bold; }
+        .grade-indicator { position: absolute; top: -6px; left: -6px; background: #e94560; color: #fff; padding: 1px 4px; border-radius: 4px; font-size: 0.5em; font-weight: bold; }
+        .control-panel { display: flex; justify-content: center; gap: 8px; padding: 12px; background: rgba(0,0,0,0.3); border-radius: 10px; flex-wrap: wrap; }
+        .btn { padding: 10px 20px; border: none; border-radius: 20px; cursor: pointer; font-weight: bold; font-size: 0.85em; transition: all 0.2s; }
+        .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+        .btn-primary { background: linear-gradient(45deg, #4a90d9, #357abd); color: white; }
+        .btn-secondary { background: linear-gradient(45deg, #666, #444); color: white; }
+        .btn-action { background: linear-gradient(45deg, #e94560, #ff6b6b); color: white; }
+        .btn-success { background: linear-gradient(45deg, #4caf50, #81c784); color: white; }
+        .btn-activate { background: linear-gradient(45deg, #9c27b0, #ba68c8); color: white; }
+        .message-area { background: rgba(0,0,0,0.5); border-left: 4px solid #ffd700; padding: 12px 15px; margin: 10px 0; border-radius: 0 10px 10px 0; }
+        .message-area h3 { color: #ffd700; margin-bottom: 5px; font-size: 0.95em; }
+        .scoreboard { display: flex; justify-content: center; gap: 25px; padding: 12px; background: rgba(0,0,0,0.4); border-radius: 10px; margin: 10px 0; flex-wrap: wrap; }
+        .score-item { text-align: center; }
+        .score-label { font-size: 0.75em; color: #aaa; }
+        .score-value { font-size: 1.6em; font-weight: bold; color: #ffd700; }
+        .log-area { background: rgba(0,0,0,0.3); border-radius: 10px; padding: 12px; max-height: 150px; overflow-y: auto; margin-top: 10px; }
+        .log-entry { font-size: 0.8em; padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,0.1); }
+        .log-entry.effect { color: #ffd700; }
+        .bp-display { font-size: 0.65em; color: #ffd700; margin-top: 3px; font-weight: bold; }
+
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 1000; align-items: center; justify-content: center; }
+        .modal.active { display: flex; }
+        .modal-content { background: linear-gradient(135deg, #1a1a2e, #16213e); padding: 25px; border-radius: 15px; max-width: 700px; width: 95%; border: 2px solid #ffd700; max-height: 90vh; overflow-y: auto; }
+        .modal-title { color: #ffd700; text-align: center; margin-bottom: 15px; font-size: 1.3em; }
+        .modal-buttons { display: flex; justify-content: center; gap: 12px; margin-top: 15px; flex-wrap: wrap; }
+        .card-select-grid { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin: 15px 0; }
+        .card-select-item { text-align: center; }
+        .card-select-label { font-size: 0.7em; margin-top: 3px; color: #aaa; }
+        .effect-choice { background: rgba(255,255,255,0.1); border-radius: 10px; padding: 15px; margin: 10px 0; cursor: pointer; transition: all 0.2s; border: 2px solid transparent; }
+        .effect-choice:hover { background: rgba(255,255,255,0.2); }
+        .effect-choice.selected { border-color: #ffd700; background: rgba(255,215,0,0.2); }
+        .effect-name { font-weight: bold; color: #ffd700; margin-bottom: 5px; }
+        .effect-desc { font-size: 0.85em; color: #ccc; }
+        .effect-cost { font-size: 0.75em; color: #e94560; margin-top: 5px; }
+
+        .deck-container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+        .deck-container h1 { color: #ffd700; text-align: center; margin-bottom: 20px; }
+        .sub-tabs { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+        .sub-tab { padding: 10px 20px; background: rgba(255,255,255,0.1); border: none; border-radius: 20px; color: #fff; cursor: pointer; }
+        .sub-tab.active { background: #ffd700; color: #000; }
+        .sub-content { display: none; }
+        .sub-content.active { display: block; }
+        .card-form { background: rgba(0,0,0,0.3); padding: 25px; border-radius: 15px; margin-bottom: 20px; }
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; margin-bottom: 5px; color: #ffd700; font-weight: bold; }
+        .form-group input, .form-group select { width: 100%; padding: 10px; border: 2px solid #4a4a6a; border-radius: 8px; background: rgba(255,255,255,0.1); color: #fff; font-size: 1em; }
+        .form-row { display: flex; gap: 15px; flex-wrap: wrap; }
+        .form-row .form-group { flex: 1; min-width: 150px; }
+        .bp-inputs { display: flex; gap: 10px; flex-wrap: wrap; }
+        .bp-inputs .form-group { flex: 1; min-width: 80px; }
+        .effect-section { background: rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; margin-top: 10px; }
+        .effect-section h3 { color: #4caf50; margin-bottom: 10px; }
+        .effect-type-selector { display: flex; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+        .effect-type-btn { padding: 8px 15px; border: 2px solid #4a4a6a; border-radius: 20px; background: transparent; color: #fff; cursor: pointer; }
+        .effect-type-btn.active { border-color: #ffd700; background: rgba(255,215,0,0.2); }
+        .preview-card { background: rgba(0,0,0,0.4); padding: 20px; border-radius: 15px; margin-top: 20px; }
+        .preview-box { width: 150px; height: 210px; border-radius: 10px; display: flex; flex-direction: column; overflow: hidden; margin: 0 auto; }
+        .preview-box.hero { background: linear-gradient(135deg, #1e3c72, #2a5298); border: 3px solid #4a90d9; }
+        .preview-box.monster { background: linear-gradient(135deg, #8b0000, #dc143c); border: 3px solid #ff6b6b; }
+        .preview-box.scene { background: linear-gradient(135deg, #2e7d32, #4caf50); border: 3px solid #81c784; }
+        .preview-header { background: rgba(0,0,0,0.5); padding: 8px; font-size: 0.8em; font-weight: bold; }
+        .preview-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 10px; text-align: center; }
+        .preview-name { font-size: 0.9em; font-weight: bold; }
+        .preview-type { font-size: 0.7em; background: rgba(255,255,255,0.2); padding: 2px 8px; border-radius: 10px; margin-top: 5px; }
+        .preview-footer { background: rgba(0,0,0,0.5); padding: 8px; font-size: 0.7em; display: flex; justify-content: space-around; }
+        .card-list { background: rgba(0,0,0,0.3); padding: 20px; border-radius: 15px; }
+        .card-item { background: rgba(255,255,255,0.1); padding: 15px; border-radius: 10px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+        .card-item.hero { border-left: 4px solid #4a90d9; }
+        .card-item.monster { border-left: 4px solid #e94560; }
+        .card-item.scene { border-left: 4px solid #4caf50; }
+        .card-info h3 { color: #ffd700; margin-bottom: 5px; }
+        .card-info p { font-size: 0.85em; color: #aaa; }
+        .card-actions { display: flex; gap: 10px; }
+        .import-export { padding: 20px; background: rgba(0,0,0,0.3); border-radius: 15px; }
+        .import-export h3 { color: #ffd700; margin-bottom: 15px; }
+        .import-export textarea { width: 100%; height: 150px; padding: 10px; border: 2px solid #4a4a6a; border-radius: 8px; background: rgba(255,255,255,0.1); color: #fff; font-family: monospace; }
+        .hidden { display: none; }
+        .deck-editor { background: rgba(0,0,0,0.3); padding: 20px; border-radius: 15px; }
+        .deck-section { margin-bottom: 20px; }
+        .deck-section h3 { color: #4a90d9; margin-bottom: 10px; }
+        .deck-section.monster h3 { color: #e94560; }
+        .deck-section.scene h3 { color: #4caf50; }
+        .available-cards { display: flex; flex-wrap: wrap; gap: 10px; padding: 10px; background: rgba(0,0,0,0.2); border-radius: 10px; min-height: 60px; }
+        .deck-card-item { display: flex; align-items: center; gap: 8px; background: rgba(255,255,255,0.1); padding: 8px 12px; border-radius: 8px; cursor: pointer; font-size: 0.9em; }
+        .deck-card-item:hover { background: rgba(255,255,255,0.2); }
+        .deck-card-item.in-deck { background: rgba(255,215,0,0.3); border: 1px solid #ffd700; }
+        .deck-card-item .card-count { background: #ffd700; color: #000; padding: 2px 8px; border-radius: 10px; font-size: 0.8em; font-weight: bold; }
+        .deck-summary { background: rgba(0,0,0,0.4); padding: 15px; border-radius: 10px; margin-top: 20px; }
+        .deck-stats { display: flex; gap: 20px; flex-wrap: wrap; }
+        .deck-stat { text-align: center; }
+        .deck-stat-value { font-size: 1.5em; font-weight: bold; color: #ffd700; }
+        .deck-stat-label { font-size: 0.8em; color: #aaa; }
+        .saved-decks { margin-top: 20px; }
+        .saved-deck-item { display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,0.1); padding: 12px; border-radius: 8px; margin-bottom: 8px; }
+    </style>
+</head>
+<body>
+    <div class="main-tabs">
+        <button class="main-tab active" onclick="switchMainTab('game')">🎮 ゲーム</button>
+        <button class="main-tab" onclick="switchMainTab('deck')">📝 カード登録</button>
+        <button class="main-tab" onclick="switchMainTab('deckEdit')">🃏 デッキ編集</button>
+    </div>
+
+    <div id="main-game" class="main-content active">
+        <div class="game-container">
+            <div class="game-header">
+                <h1 class="game-title">⚡ ウルトラマン カードゲーム</h1>
+                <div class="phase-indicator" id="phaseIndicator">準備中</div>
+                <div class="turn-info">
+                    <span class="turn-badge">ターン: <span id="turnCount">1</span></span>
+                    <span class="turn-badge">先手: <span id="firstPlayer">-</span></span>
+                </div>
+            </div>
+            <div class="message-area"><h3>💬 メッセージ</h3><p id="gameMessage">「ゲーム開始」を押してください</p></div>
+            <div class="player-area opponent">
+                <div class="player-header"><span class="player-name">👾 相手</span><div class="player-stats"><span class="stat">デッキ: <span id="opponentDeck">50</span></span><span class="stat">手札: <span id="opponentHand">0</span></span></div></div>
+                <div class="hand-area" id="opponentHandArea"></div>
+            </div>
+            <div class="scene-area">
+                <div>
+                    <div style="font-size:0.8em;color:#aaa;margin-bottom:5px;">相手シーン</div>
+                    <div class="scene-slot" id="opponentSceneSlot"><span style="color:#666">なし</span></div>
+                    <div class="scene-label" id="opponentSceneRound"></div>
+                </div>
+                <div>
+                    <div style="font-size:0.8em;color:#aaa;margin-bottom:5px;">自分シーン</div>
+                    <div class="scene-slot" id="playerSceneSlot"><span style="color:#666">なし</span></div>
+                    <div class="scene-label" id="playerSceneRound"></div>
+                </div>
+            </div>
+            <div class="battle-field"><h3 class="field-title">⚔️ バトルフィールド</h3><div class="battle-areas" id="battleAreas"><div style="color:#666;padding:20px;">バトルエリアなし</div></div></div>
+            <div class="scoreboard">
+                <div class="score-item"><div class="score-label">ラウンド</div><div class="score-value" id="roundCount">0</div></div>
+                <div class="score-item"><div class="score-label">あなた</div><div class="score-value" id="playerWinCount">0</div></div>
+                <div class="score-item"><div class="score-label">相手</div><div class="score-value" id="opponentWinCount">0</div></div>
+            </div>
+            <div class="player-area self">
+                <div class="player-header"><span class="player-name">🦸 あなた</span><div class="player-stats"><span class="stat">デッキ: <span id="playerDeck">50</span></span><span class="stat">手札: <span id="playerHand">0</span></span></div></div>
+                <div class="hand-area" id="playerHandArea"></div>
+            </div>
+            <div class="control-panel">
+                <button class="btn btn-primary" id="btnStartGame">ゲーム開始</button>
+                <button class="btn btn-action" id="btnSetCard" disabled>カードセット</button>
+                <button class="btn btn-success" id="btnLevelUp" disabled>レベルアップ</button>
+                <button class="btn btn-activate" id="btnActivate" disabled>効果発動</button>
+                <button class="btn btn-secondary" id="btnEndPhase" disabled>スキップ</button>
+                <button class="btn btn-secondary" id="btnShowLog">ログ</button>
+            </div>
+            <div class="log-area" id="logArea" style="display:none;"><div id="gameLog"></div></div>
+        </div>
+    </div>
+
+    <div id="main-deck" class="main-content">
+        <div class="deck-container">
+            <h1>📝 カード登録</h1>
+            <div class="sub-tabs">
+                <button class="sub-tab active" onclick="showSubTab('create')">新規作成</button>
+                <button class="sub-tab" onclick="showSubTab('list')">登録済み</button>
+                <button class="sub-tab" onclick="showSubTab('import')">インポート/エクスポート</button>
+            </div>
+            <div id="sub-create" class="sub-content active">
+                <div class="card-form">
+                    <div class="form-row">
+                        <div class="form-group"><label>カード種類</label><select id="cardType" onchange="deckBuilder.updateForm()"><option value="hero">ヒーロー</option><option value="monster">怪獣</option><option value="scene">シーン</option></select></div>
+                        <div class="form-group"><label>カード名</label><input type="text" id="cardName" oninput="deckBuilder.updatePreview()"></div>
+                    </div>
+                    <div id="charFields">
+                        <div class="form-row">
+                            <div class="form-group"><label>キャラクター名</label><input type="text" id="charName"></div>
+                            <div class="form-group"><label>レベル</label><select id="level"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></div>
+                            <div class="form-group"><label>タイプ</label><select id="charType"><option value="基本">基本</option><option value="剛力">剛力</option><option value="敏速">敏速</option><option value="武装">武装</option><option value="災禍">災禍</option><option value="壊滅">壊滅</option><option value="侵略">侵略</option></select></div>
+                        </div>
+                        <div class="form-group"><label>BP</label><div class="bp-inputs"><div class="form-group"><label style="font-size:0.8em">S</label><input type="number" id="bpS"></div><div class="form-group"><label style="font-size:0.8em">D</label><input type="number" id="bpD"></div><div class="form-group"><label style="font-size:0.8em">T</label><input type="number" id="bpT"></div><div class="form-group"><label style="font-size:0.8em">Q</label><input type="number" id="bpQ"></div></div></div>
+                    </div>
+                    <div id="sceneFields" class="hidden"><div class="form-group"><label>必要ラウンド（コスト）</label><select id="round"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></div></div>
+                    <div class="effect-section">
+                        <h3>⚡ 効果</h3>
+                        <div class="effect-type-selector">
+                            <button class="effect-type-btn active" id="effNone" onclick="deckBuilder.selectEffectType('none')">なし</button>
+                            <button class="effect-type-btn" id="effTriggered" onclick="deckBuilder.selectEffectType('triggered')">⚡登場時</button>
+                            <button class="effect-type-btn" id="effContinuous" onclick="deckBuilder.selectEffectType('continuous')">◆常在</button>
+                            <button class="effect-type-btn" id="effActivated" onclick="deckBuilder.selectEffectType('activated')">★起動</button>
+                        </div>
+                        <div id="effectConfig" class="hidden">
+                            <div class="form-group"><label>条件</label><select id="conditionState"><option value="">なし</option><option value="SIN">SINGLE</option><option value="DBL">DOUBLE</option><option value="TRP">TRIPLE</option><option value="QUAD">QUAD</option></select></div>
+                            <div class="form-row">
+                                <div class="form-group"><label>種類</label><select id="actionType" onchange="deckBuilder.updateActionOptions()"><option value="draw">ドロー</option><option value="bpMod">BP増減</option><option value="gradeUp">グレードアップ</option><option value="gradeDown">グレードダウン</option><option value="millBpMod">山札捨て→BP+</option><option value="discardGradeUp">手札捨て→グレードアップ</option><option value="discardGradeDown">手札捨て→グレードダウン</option><option value="tripleBoost">トリプルブースト</option></select></div>
+                                <div class="form-group" id="targetGroup"><label>対象</label><select id="actionTarget"><option value="self">自分</option><option value="opponent">相手</option></select></div>
+                                <div class="form-group" id="valueGroup"><label>数値</label><input type="number" id="actionValue"></div>
+                            </div>
+                            <div class="form-group"><label>テキスト</label><input type="text" id="effectDesc"></div>
+                        </div>
+                    </div>
+                    <div class="preview-card"><h3 style="color:#ffd700;margin-bottom:15px;">プレビュー</h3><div id="cardPreview"></div></div>
+                    <div style="margin-top:20px;"><button class="btn btn-success" onclick="deckBuilder.saveCard()">💾 保存</button><button class="btn btn-secondary" onclick="deckBuilder.clearForm()">クリア</button></div>
+                </div>
+            </div>
+            <div id="sub-list" class="sub-content"><div class="card-list"><h2 style="color:#ffd700;margin-bottom:15px;">登録済みカード</h2><div id="cardListContainer"></div><button class="btn btn-action" onclick="deckBuilder.clearAllCards()" style="margin-top:15px;">全削除</button></div></div>
+            <div id="sub-import" class="sub-content"><div class="import-export"><h3>📤 エクスポート</h3><button class="btn btn-primary" onclick="deckBuilder.exportCards()">エクスポート</button><textarea id="exportArea" readonly style="margin-top:10px;"></textarea><h3 style="margin-top:30px;">📥 インポート</h3><textarea id="importArea"></textarea><button class="btn btn-success" onclick="deckBuilder.importCards()" style="margin-top:10px;">インポート</button></div></div>
+        </div>
+    </div>
+
+    <div id="main-deckEdit" class="main-content">
+        <div class="deck-container">
+            <h1>🃏 デッキ編集</h1>
+            <div class="deck-editor">
+                <div class="form-group"><label>デッキ名</label><input type="text" id="deckName" value="マイデッキ"></div>
+                <div class="deck-section"><h3>🦸 ヒーロー</h3><div class="available-cards" id="heroCards"></div></div>
+                <div class="deck-section monster"><h3>👾 怪獣</h3><div class="available-cards" id="monsterCards"></div></div>
+                <div class="deck-section scene"><h3>🎬 シーン</h3><div class="available-cards" id="sceneCards"></div></div>
+                <div class="deck-summary"><h3 style="color:#ffd700;margin-bottom:10px;">デッキ内容</h3><div class="deck-stats"><div class="deck-stat"><div class="deck-stat-value" id="deckTotal">0</div><div class="deck-stat-label">合計</div></div><div class="deck-stat"><div class="deck-stat-value" id="deckHeroes">0</div><div class="deck-stat-label">ヒーロー</div></div><div class="deck-stat"><div class="deck-stat-value" id="deckMonsters">0</div><div class="deck-stat-label">怪獣</div></div><div class="deck-stat"><div class="deck-stat-value" id="deckScenes">0</div><div class="deck-stat-label">シーン</div></div></div><div style="margin-top:15px;"><button class="btn btn-success" onclick="deckManager.saveDeck()">💾 保存</button><button class="btn btn-secondary" onclick="deckManager.clearDeck()">クリア</button></div></div>
+                <div class="saved-decks"><h3 style="color:#ffd700;margin-bottom:10px;">保存済み</h3><div id="savedDecksList"></div></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" id="startModal"><div class="modal-content"><h2 class="modal-title">⚡ ゲーム設定</h2><div class="form-group"><label>使用デッキ</label><select id="playerDeckSelect"></select></div><div class="form-group"><label>相手デッキ</label><select id="opponentDeckSelect"></select></div><div class="modal-buttons"><button class="btn btn-action" onclick="game.startWithDecks()">開始</button></div></div></div>
+    <div class="modal" id="jankenModal"><div class="modal-content"><h2 class="modal-title">✊ じゃんけん</h2><div class="modal-buttons"><button class="btn btn-action" onclick="game.janken('グー')">✊ グー</button><button class="btn btn-action" onclick="game.janken('チョキ')">✌️ チョキ</button><button class="btn btn-action" onclick="game.janken('パー')">🖐️ パー</button></div></div></div>
+    <div class="modal" id="mulliganModal"><div class="modal-content"><h2 class="modal-title">🃏 手札確認</h2><div class="card-select-grid" id="mulliganHandPreview"></div><div class="modal-buttons"><button class="btn btn-primary" onclick="game.confirmMulligan(false)">開始</button><button class="btn btn-action" onclick="game.confirmMulligan(true)">引き直す</button></div></div></div>
+    <div class="modal" id="cardSelectModal"><div class="modal-content"><h2 class="modal-title" id="cardSelectTitle">選択</h2><div class="card-select-grid" id="cardSelectArea"></div><div class="modal-buttons"><button class="btn btn-secondary" onclick="game.cancelCardSelect()">キャンセル</button><button class="btn btn-primary" id="btnConfirmSelect" disabled onclick="game.confirmCardSelect()">決定</button></div></div></div>
+    <div class="modal" id="effectModal"><div class="modal-content"><h2 class="modal-title">効果選択</h2><div id="effectChoices"></div><div class="modal-buttons"><button class="btn btn-secondary" onclick="game.cancelEffect()">キャンセル</button><button class="btn btn-primary" id="btnConfirmEffect" disabled onclick="game.confirmEffect()">発動</button></div></div></div>
+    <div class="modal" id="discardModal"><div class="modal-content"><h2 class="modal-title" id="discardTitle">手札を捨てる</h2><div class="card-select-grid" id="discardArea"></div><div class="modal-buttons"><button class="btn btn-secondary" onclick="game.cancelDiscard()">キャンセル</button><button class="btn btn-primary" id="btnConfirmDiscard" disabled onclick="game.confirmDiscard()">決定</button></div></div></div>
+    <div class="modal" id="resultModal"><div class="modal-content"><h2 class="modal-title" id="resultTitle">結果</h2><p style="text-align:center;font-size:1.1em;" id="resultMessage"></p><div class="modal-buttons"><button class="btn btn-primary" onclick="location.reload()">もう一度</button></div></div></div>
+
+    <script>
+        function switchMainTab(tab) { document.querySelectorAll('.main-tab').forEach(t => t.classList.remove('active')); document.querySelectorAll('.main-content').forEach(c => c.classList.remove('active')); event.target.classList.add('active'); document.getElementById(`main-${tab}`).classList.add('active'); if (tab === 'deck') deckBuilder.renderCardList(); if (tab === 'deckEdit') deckManager.renderAll(); }
+        function showSubTab(tab) { document.querySelectorAll('.sub-tab').forEach(t => t.classList.remove('active')); document.querySelectorAll('.sub-content').forEach(c => c.classList.remove('active')); event.target.classList.add('active'); document.getElementById(`sub-${tab}`).classList.add('active'); if (tab === 'list') deckBuilder.renderCardList(); }
+
+        const GRADE_MAP = { 'SIN': 1, 'DBL': 2, 'TRP': 3, 'QUAD': 4 };
+
+        const DEFAULT_CARDS = {
+            heroes: [
+                { id:'H001', name:'ウルトラマン', charName:'ウルトラマン', level:1, type:'基本', cardType:'hero', bp:{s:3000,d:5000,t:7000,q:9000}, effects:[] },
+                { id:'H002', name:'ウルトラマン スペシウム', charName:'ウルトラマン', level:2, type:'基本', cardType:'hero', bp:{s:4000,d:6000,t:8000,q:10000}, effects:[{type:'triggered',desc:'[DBL]登場時:BP+1000',condition:{state:'DBL'},action:{type:'bpMod',target:'self',value:1000}}] },
+                { id:'H003', name:'ウルトラセブン', charName:'ウルトラセブン', level:1, type:'基本', cardType:'hero', bp:{s:3500,d:5500,t:7500,q:9500}, effects:[] },
+                { id:'H004', name:'ウルトラマンゼロ', charName:'ゼロ', level:1, type:'敏速', cardType:'hero', bp:{s:3000,d:5000,t:7000,q:9000}, effects:[{type:'activated',desc:'山札1枚捨て→BP+1500',cost:{type:'mill',value:1},action:{type:'bpMod',target:'self',value:1500},usesPerTurn:1}] },
+                { id:'H005', name:'ウルトラマンタロウ', charName:'タロウ', level:1, type:'剛力', cardType:'hero', bp:{s:3200,d:5200,t:7200,q:9200}, effects:[{type:'triggered',desc:'[SIN]登場時:1枚ドロー',condition:{state:'SIN'},action:{type:'draw',target:'self',value:1}}] },
+                { id:'H006', name:'ウルトラマンエース', charName:'エース', level:1, type:'武装', cardType:'hero', bp:{s:3300,d:5300,t:7300,q:9300}, effects:[{type:'activated',desc:'手札1枚捨て→グレードアップ',cost:{type:'discard',value:1},action:{type:'gradeUp',target:'self',value:1},usesPerTurn:1}] },
+                { id:'H007', name:'ウルトラマンティガ', charName:'ティガ', level:1, type:'敏速', cardType:'hero', bp:{s:2800,d:4800,t:6800,q:8800}, effects:[{type:'triggered',desc:'登場時:1枚ドロー',action:{type:'draw',target:'self',value:1}}] },
+            ],
+            monsters: [
+                { id:'M001', name:'バルタン星人', charName:'バルタン', level:1, type:'侵略', cardType:'monster', bp:{s:3000,d:5000,t:7000,q:9000}, effects:[] },
+                { id:'M002', name:'バルタン 分身', charName:'バルタン', level:2, type:'侵略', cardType:'monster', bp:{s:4000,d:6000,t:8000,q:10000}, effects:[{type:'triggered',desc:'[DBL]登場時:BP+1000',condition:{state:'DBL'},action:{type:'bpMod',target:'self',value:1000}}] },
+                { id:'M003', name:'ゴモラ', charName:'ゴモラ', level:1, type:'剛力', cardType:'monster', bp:{s:3500,d:5500,t:7500,q:9500}, effects:[{type:'continuous',desc:'トリプルがあればシングルをグレードアップ',action:{type:'tripleBoost'}}] },
+                { id:'M004', name:'ゼットン', charName:'ゼットン', level:1, type:'壊滅', cardType:'monster', bp:{s:4000,d:6000,t:8000,q:10000}, effects:[] },
+                { id:'M005', name:'ベムスター', charName:'ベムスター', level:1, type:'災禍', cardType:'monster', bp:{s:3200,d:5200,t:7200,q:9200}, effects:[{type:'activated',desc:'手札1枚捨て→相手グレードダウン',cost:{type:'discard',value:1},action:{type:'gradeDown',target:'opponent',value:1},usesPerTurn:1}] },
+                { id:'M006', name:'エレキング', charName:'エレキング', level:1, type:'侵略', cardType:'monster', bp:{s:2800,d:4800,t:6800,q:8800}, effects:[{type:'triggered',desc:'登場時:1枚ドロー',action:{type:'draw',target:'self',value:1}}] },
+            ],
+            scenes: [
+                { id:'S001', name:'光の国', round:1, cardType:'scene', effects:[{type:'continuous',desc:'ヒーローBP+500',action:{type:'bpMod',target:'ownHeroes',value:500}}] },
+                { id:'S002', name:'怪獣墓場', round:1, cardType:'scene', effects:[{type:'continuous',desc:'怪獣BP+500',action:{type:'bpMod',target:'ownMonsters',value:500}}] },
+                { id:'S003', name:'M78星雲', round:2, cardType:'scene', effects:[{type:'continuous',desc:'ヒーローBP+1000',action:{type:'bpMod',target:'ownHeroes',value:1000}}] },
+            ]
+        };
+
+        function getAllCards() { const c = JSON.parse(localStorage.getItem('ultramanCards') || '{"heroes":[],"monsters":[],"scenes":[]}'); return { heroes: [...DEFAULT_CARDS.heroes, ...c.heroes], monsters: [...DEFAULT_CARDS.monsters, ...c.monsters], scenes: [...DEFAULT_CARDS.scenes, ...c.scenes] }; }
+
+        const deckManager = {
+            currentDeck: { heroes:{}, monsters:{}, scenes:{} },
+            renderAll() { const c = getAllCards(); this.renderSection('heroCards', c.heroes, 'heroes'); this.renderSection('monsterCards', c.monsters, 'monsters'); this.renderSection('sceneCards', c.scenes, 'scenes'); this.updateSummary(); this.renderSaved(); },
+            renderSection(id, cards, cat) { const cont = document.getElementById(id); cont.innerHTML = ''; const seen = {}; cards.forEach(c => { if (seen[c.id]) return; seen[c.id] = true; const count = this.currentDeck[cat][c.id] || 0; const item = document.createElement('div'); item.className = 'deck-card-item' + (count > 0 ? ' in-deck' : ''); item.innerHTML = `<span>${c.name}${c.round ? ` (R${c.round})` : ''}</span>${count > 0 ? `<span class="card-count">${count}</span>` : ''}`; item.onclick = e => e.shiftKey ? this.remove(c.id, cat) : this.add(c.id, cat); cont.appendChild(item); }); },
+            add(id, cat) { const cur = this.currentDeck[cat][id] || 0; if (cur < 4) { this.currentDeck[cat][id] = cur + 1; this.renderAll(); } },
+            remove(id, cat) { const cur = this.currentDeck[cat][id] || 0; if (cur > 0) { this.currentDeck[cat][id] = cur - 1; if (!this.currentDeck[cat][id]) delete this.currentDeck[cat][id]; this.renderAll(); } },
+            updateSummary() { const h = Object.values(this.currentDeck.heroes).reduce((a,b)=>a+b,0), m = Object.values(this.currentDeck.monsters).reduce((a,b)=>a+b,0), s = Object.values(this.currentDeck.scenes).reduce((a,b)=>a+b,0); document.getElementById('deckHeroes').textContent = h; document.getElementById('deckMonsters').textContent = m; document.getElementById('deckScenes').textContent = s; document.getElementById('deckTotal').textContent = h+m+s; },
+            saveDeck() { const name = document.getElementById('deckName').value.trim() || 'マイデッキ'; const total = Object.values(this.currentDeck.heroes).reduce((a,b)=>a+b,0) + Object.values(this.currentDeck.monsters).reduce((a,b)=>a+b,0) + Object.values(this.currentDeck.scenes).reduce((a,b)=>a+b,0); if (!total) { alert('カードを追加'); return; } const decks = JSON.parse(localStorage.getItem('ultramanDecks') || '[]'); const idx = decks.findIndex(d => d.name === name); const data = { name, ...JSON.parse(JSON.stringify(this.currentDeck)) }; if (idx >= 0) decks[idx] = data; else decks.push(data); localStorage.setItem('ultramanDecks', JSON.stringify(decks)); alert('保存完了'); this.renderSaved(); },
+            clearDeck() { this.currentDeck = { heroes:{}, monsters:{}, scenes:{} }; this.renderAll(); },
+            loadDeck(name) { const decks = JSON.parse(localStorage.getItem('ultramanDecks') || '[]'); const d = decks.find(x => x.name === name); if (d) { this.currentDeck = { heroes: d.heroes||{}, monsters: d.monsters||{}, scenes: d.scenes||{} }; document.getElementById('deckName').value = name; this.renderAll(); } },
+            deleteDeck(name) { if (!confirm('削除?')) return; const decks = JSON.parse(localStorage.getItem('ultramanDecks') || '[]'); localStorage.setItem('ultramanDecks', JSON.stringify(decks.filter(d => d.name !== name))); this.renderSaved(); },
+            renderSaved() { const cont = document.getElementById('savedDecksList'); const decks = JSON.parse(localStorage.getItem('ultramanDecks') || '[]'); if (!decks.length) { cont.innerHTML = '<p style="color:#aaa">なし</p>'; return; } cont.innerHTML = decks.map(d => { const total = Object.values(d.heroes||{}).reduce((a,b)=>a+b,0) + Object.values(d.monsters||{}).reduce((a,b)=>a+b,0) + Object.values(d.scenes||{}).reduce((a,b)=>a+b,0); return `<div class="saved-deck-item"><span><strong>${d.name}</strong> (${total}枚)</span><div><button class="btn btn-primary" onclick="deckManager.loadDeck('${d.name}')">読込</button><button class="btn btn-action" onclick="deckManager.deleteDeck('${d.name}')">削除</button></div></div>`; }).join(''); },
+            buildDeckArray(data) { const cards = getAllCards(); const all = [...cards.heroes, ...cards.monsters, ...cards.scenes]; const deck = []; let uid = 0; ['heroes','monsters','scenes'].forEach(cat => { Object.entries(data[cat]||{}).forEach(([id, count]) => { const card = all.find(c => c.id === id); if (card) for (let i = 0; i < count; i++) deck.push({...card, uid:`${id}_${uid++}`, bpMod:0, gradeShift:0, faceDown:false, isNew:false}); }); }); while (deck.length < 50) { const src = deck.filter(c => c.cardType !== 'scene'); if (src.length) { const c = src[Math.floor(Math.random()*src.length)]; deck.push({...c, uid:`${c.id}_${uid++}`, bpMod:0, gradeShift:0, faceDown:false, isNew:false}); } else break; } return deck.slice(0,50); }
+        };
+
+        const deckBuilder = {
+            effectType: 'none', editingId: null,
+            updateForm() { const type = document.getElementById('cardType').value; document.getElementById('charFields').classList.toggle('hidden', type === 'scene'); document.getElementById('sceneFields').classList.toggle('hidden', type !== 'scene'); this.updatePreview(); },
+            selectEffectType(type) { this.effectType = type; document.querySelectorAll('.effect-type-btn').forEach(b => b.classList.remove('active')); document.getElementById(`eff${type.charAt(0).toUpperCase() + type.slice(1)}`).classList.add('active'); document.getElementById('effectConfig').classList.toggle('hidden', type === 'none'); this.updateActionOptions(); },
+            updateActionOptions() { const a = document.getElementById('actionType').value; const tg = document.getElementById('targetGroup'), vg = document.getElementById('valueGroup'); if (['tripleBoost','discardGradeUp','discardGradeDown'].includes(a)) { tg.classList.add('hidden'); vg.classList.add('hidden'); } else if (a === 'millBpMod') { tg.classList.add('hidden'); vg.classList.remove('hidden'); } else { tg.classList.remove('hidden'); vg.classList.remove('hidden'); } },
+            updatePreview() { const cont = document.getElementById('cardPreview'); const ct = document.getElementById('cardType').value; const name = document.getElementById('cardName').value || '(カード名)'; if (ct === 'scene') cont.innerHTML = `<div class="preview-box scene"><div class="preview-header">コスト${document.getElementById('round').value}</div><div class="preview-body"><div class="preview-name">${name}</div></div></div>`; else cont.innerHTML = `<div class="preview-box ${ct}"><div class="preview-header">Lv${document.getElementById('level').value}</div><div class="preview-body"><div class="preview-name">${name}</div><div class="preview-type">${document.getElementById('charType').value}</div></div><div class="preview-footer"><span>S:${document.getElementById('bpS').value||'-'}</span><span>D:${document.getElementById('bpD').value||'-'}</span></div></div>`; },
+            saveCard() { const ct = document.getElementById('cardType').value; const name = document.getElementById('cardName').value.trim(); if (!name) { alert('カード名を入力'); return; } const card = { id: this.editingId || `C_${Date.now()}`, name, cardType: ct, effects: [] }; if (ct === 'scene') card.round = parseInt(document.getElementById('round').value); else { card.charName = document.getElementById('charName').value.trim() || name; card.level = parseInt(document.getElementById('level').value); card.type = document.getElementById('charType').value; card.bp = { s: parseInt(document.getElementById('bpS').value)||null, d: parseInt(document.getElementById('bpD').value)||null, t: parseInt(document.getElementById('bpT').value)||null, q: parseInt(document.getElementById('bpQ').value)||null }; if (card.bp.s === null) card.noSingle = true; } if (this.effectType !== 'none') { const at = document.getElementById('actionType').value; const eff = { type: this.effectType, desc: document.getElementById('effectDesc').value || '効果' }; const cond = document.getElementById('conditionState').value; if (cond) eff.condition = { state: cond }; if (at === 'tripleBoost') { eff.action = { type: 'tripleBoost' }; } else if (at === 'millBpMod') { eff.cost = { type: 'mill', value: 1 }; eff.action = { type: 'bpMod', target: 'self', value: parseInt(document.getElementById('actionValue').value)||1000 }; eff.usesPerTurn = 1; } else if (at === 'discardGradeUp') { eff.cost = { type: 'discard', value: 1 }; eff.action = { type: 'gradeUp', target: 'self', value: 1 }; eff.usesPerTurn = 1; } else if (at === 'discardGradeDown') { eff.cost = { type: 'discard', value: 1 }; eff.action = { type: 'gradeDown', target: 'opponent', value: 1 }; eff.usesPerTurn = 1; } else { eff.action = { type: at, target: document.getElementById('actionTarget').value, value: parseInt(document.getElementById('actionValue').value)||0 }; if (this.effectType === 'activated') eff.usesPerTurn = 1; } card.effects.push(eff); } let saved = JSON.parse(localStorage.getItem('ultramanCards') || '{"heroes":[],"monsters":[],"scenes":[]}'); const cat = ct === 'hero' ? 'heroes' : ct === 'monster' ? 'monsters' : 'scenes'; if (this.editingId) { const idx = saved[cat].findIndex(c => c.id === this.editingId); if (idx >= 0) saved[cat][idx] = card; else saved[cat].push(card); } else saved[cat].push(card); localStorage.setItem('ultramanCards', JSON.stringify(saved)); alert('保存完了'); this.clearForm(); },
+            clearForm() { ['cardName','charName','bpS','bpD','bpT','bpQ','actionValue','effectDesc'].forEach(id => document.getElementById(id).value = ''); ['level','charType','round','conditionState','actionType','actionTarget'].forEach(id => document.getElementById(id).selectedIndex = 0); this.editingId = null; this.selectEffectType('none'); this.updatePreview(); },
+            renderCardList() { const cont = document.getElementById('cardListContainer'); const saved = JSON.parse(localStorage.getItem('ultramanCards') || '{"heroes":[],"monsters":[],"scenes":[]}'); const all = [...saved.heroes.map(c=>({...c,cat:'heroes'})), ...saved.monsters.map(c=>({...c,cat:'monsters'})), ...saved.scenes.map(c=>({...c,cat:'scenes'}))]; if (!all.length) { cont.innerHTML = '<p style="color:#aaa">登録なし</p>'; return; } cont.innerHTML = all.map(c => `<div class="card-item ${c.cardType}"><div class="card-info"><h3>${c.name}</h3><p>${c.cardType === 'scene' ? `コスト${c.round}` : `Lv${c.level} ${c.type}`}</p><p style="font-size:0.8em;color:#888;">${c.effects?.map(e=>e.desc).join(', ')||'効果なし'}</p></div><div class="card-actions"><button class="btn btn-primary" onclick="deckBuilder.editCard('${c.id}','${c.cat}')">編集</button><button class="btn btn-action" onclick="deckBuilder.deleteCard('${c.id}','${c.cat}')">削除</button></div></div>`).join(''); },
+            editCard(id, cat) { const saved = JSON.parse(localStorage.getItem('ultramanCards') || '{}'); const card = saved[cat]?.find(c => c.id === id); if (!card) return; this.editingId = id; document.getElementById('cardType').value = card.cardType; document.getElementById('cardName').value = card.name; if (card.cardType !== 'scene') { document.getElementById('charName').value = card.charName || ''; document.getElementById('level').value = card.level || '1'; document.getElementById('charType').value = card.type || '基本'; document.getElementById('bpS').value = card.bp?.s || ''; document.getElementById('bpD').value = card.bp?.d || ''; document.getElementById('bpT').value = card.bp?.t || ''; document.getElementById('bpQ').value = card.bp?.q || ''; } else document.getElementById('round').value = card.round || '1'; if (card.effects?.length) { const e = card.effects[0]; this.selectEffectType(e.type); document.getElementById('conditionState').value = e.condition?.state || ''; document.getElementById('actionType').value = e.action?.type || 'bpMod'; document.getElementById('actionTarget').value = e.action?.target || 'self'; document.getElementById('actionValue').value = e.action?.value || ''; document.getElementById('effectDesc').value = e.desc || ''; } else this.selectEffectType('none'); this.updateForm(); showSubTab('create'); document.querySelector('.sub-tab').click(); },
+            deleteCard(id, cat) { if (!confirm('削除?')) return; const saved = JSON.parse(localStorage.getItem('ultramanCards') || '{}'); if (saved[cat]) { saved[cat] = saved[cat].filter(c => c.id !== id); localStorage.setItem('ultramanCards', JSON.stringify(saved)); this.renderCardList(); } },
+            clearAllCards() { if (!confirm('全削除?')) return; localStorage.removeItem('ultramanCards'); this.renderCardList(); },
+            exportCards() { document.getElementById('exportArea').value = localStorage.getItem('ultramanCards') || '{}'; },
+            importCards() { try { JSON.parse(document.getElementById('importArea').value); localStorage.setItem('ultramanCards', document.getElementById('importArea').value); alert('完了'); document.getElementById('importArea').value = ''; } catch { alert('JSONエラー'); } }
+        };
+
+        class Game {
+            constructor() { this.reset(); this.setupEvents(); }
+            reset() { 
+                this.phase = 'init'; this.turn = 1; this.firstPlayer = null; 
+                this.player = { deck:[], hand:[], discard:[], scene:null, wins:0, mulliganed:false, scenePlayedThisTurn:false }; 
+                this.opponent = { deck:[], hand:[], discard:[], scene:null, wins:0, mulliganed:false, scenePlayedThisTurn:false }; 
+                this.battleAreas = []; this.selectedCard = null; this.selectCallback = null; this.logs = []; 
+                this.effectQueue = []; this.activatedEffectsThisTurn = new Map(); 
+                this.pendingActivation = null; this.discardSelection = []; this.discardCallback = null; 
+            }
+            setupEvents() { document.getElementById('btnStartGame').onclick = () => this.showDeckSelect(); document.getElementById('btnSetCard').onclick = () => this.handleSetCard(); document.getElementById('btnLevelUp').onclick = () => this.handleLevelUp(); document.getElementById('btnActivate').onclick = () => this.handleActivate(); document.getElementById('btnEndPhase').onclick = () => this.skipPhase(); document.getElementById('btnShowLog').onclick = () => this.toggleLog(); }
+            showDeckSelect() { const decks = JSON.parse(localStorage.getItem('ultramanDecks') || '[]'); const opts = '<option value="default_hero">デフォルト(ヒーロー)</option><option value="default_monster">デフォルト(怪獣)</option>' + decks.map(d => `<option value="${d.name}">${d.name}</option>`).join(''); document.getElementById('playerDeckSelect').innerHTML = opts; document.getElementById('opponentDeckSelect').innerHTML = opts; document.getElementById('opponentDeckSelect').value = 'default_monster'; document.getElementById('startModal').classList.add('active'); }
+            startWithDecks() { document.getElementById('startModal').classList.remove('active'); const pName = document.getElementById('playerDeckSelect').value, oName = document.getElementById('opponentDeckSelect').value; const decks = JSON.parse(localStorage.getItem('ultramanDecks') || '[]'); if (pName === 'default_hero') this.player.deck = this.buildDefaultDeck('hero'); else if (pName === 'default_monster') this.player.deck = this.buildDefaultDeck('monster'); else { const d = decks.find(x => x.name === pName); this.player.deck = d ? deckManager.buildDeckArray(d) : this.buildDefaultDeck('hero'); } if (oName === 'default_hero') this.opponent.deck = this.buildDefaultDeck('hero'); else if (oName === 'default_monster') this.opponent.deck = this.buildDefaultDeck('monster'); else { const d = decks.find(x => x.name === oName); this.opponent.deck = d ? deckManager.buildDeckArray(d) : this.buildDefaultDeck('monster'); } this.shuffle(this.player.deck); this.shuffle(this.opponent.deck); document.getElementById('jankenModal').classList.add('active'); }
+            buildDefaultDeck(type) { const cards = getAllCards(); const src = type === 'hero' ? [...cards.heroes, ...cards.scenes.slice(0,2)] : [...cards.monsters, ...cards.scenes.slice(1)]; const deck = []; let uid = 0; for (const c of src) for (let i = 0; i < 4; i++) deck.push({...c, uid:`${c.id}_${uid++}`, bpMod:0, gradeShift:0, faceDown:false, isNew:false}); while (deck.length < 50) { const cand = src.filter(x => x.cardType !== 'scene'); if (cand.length) { const c = cand[Math.floor(Math.random()*cand.length)]; deck.push({...c, uid:`${c.id}_${uid++}`, bpMod:0, gradeShift:0, faceDown:false, isNew:false}); } else break; } return deck.slice(0,50); }
+            shuffle(arr) { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random()*(i+1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } }
+            janken(choice) { const choices = ['グー','チョキ','パー'], cpu = choices[Math.floor(Math.random()*3)]; if (choice === cpu) { this.log(`あいこ`); return; } const wins = {'グー':'チョキ','チョキ':'パー','パー':'グー'}; this.firstPlayer = wins[choice] === cpu ? 'player' : 'opponent'; document.getElementById('jankenModal').classList.remove('active'); document.getElementById('firstPlayer').textContent = this.firstPlayer === 'player' ? 'あなた' : '相手'; this.drawInitialHands(); }
+            drawInitialHands() { for (let i = 0; i < 6; i++) { if (this.player.deck.length) this.player.hand.push(this.player.deck.pop()); if (this.opponent.deck.length) this.opponent.hand.push(this.opponent.deck.pop()); } this.updateUI(); this.showMulligan(); }
+            showMulligan() { const p = document.getElementById('mulliganHandPreview'); p.innerHTML = ''; this.player.hand.forEach(c => p.appendChild(this.createCardEl(c, true))); document.getElementById('mulliganModal').classList.add('active'); }
+            confirmMulligan(doIt) { if (doIt && !this.player.mulliganed) { this.player.deck.unshift(...this.player.hand); this.player.hand = []; this.shuffle(this.player.deck); for (let i = 0; i < 6; i++) if (this.player.deck.length) this.player.hand.push(this.player.deck.pop()); this.player.mulliganed = true; } document.getElementById('mulliganModal').classList.remove('active'); document.getElementById('btnStartGame').disabled = true; this.updateUI(); this.startTurn(); }
+            startTurn() { 
+                this.log(`--- ターン ${this.turn} ---`); 
+                for (const a of this.battleAreas) { a.pLeveledUp = false; a.oLeveledUp = false; } 
+                this.activatedEffectsThisTurn.clear(); 
+                // ターン開始時にシーンセットフラグをリセット
+                this.player.scenePlayedThisTurn = false;
+                this.opponent.scenePlayedThisTurn = false;
+                this.runPhase('start'); 
+            }
+            runPhase(phase) { this.phase = phase; this.updatePhaseUI(); this.disableAllButtons(); switch(phase) { case 'start': setTimeout(() => this.nextPhase(), 300); break; case 'draw': this.phaseDraw(); break; case 'scene': this.phaseScene(); break; case 'charSet': this.phaseCharSet(); break; case 'levelUp': this.phaseLevelUp(); break; case 'open': this.phaseOpen(); break; case 'activate': this.phaseActivate(); break; case 'battle': this.phaseBattle(); break; case 'end': setTimeout(() => this.nextPhase(), 200); break; } }
+            nextPhase() { const phases = ['start','draw','scene','charSet','levelUp','open','activate','battle','end']; const idx = phases.indexOf(this.phase); if (idx < phases.length - 1) this.runPhase(phases[idx+1]); else { this.turn++; document.getElementById('turnCount').textContent = this.turn; this.startTurn(); } }
+            skipPhase() { if (this.levelUpCb) { this.levelUpCb(); this.levelUpCb = null; return; } if (this.activateCb) { this.activateCb(); this.activateCb = null; return; } this.nextPhase(); }
+            phaseDraw() { if (this.turn > 1) { if (this.player.deck.length) { const c = this.player.deck.pop(); this.player.hand.push(c); this.log(`ドロー: ${c.name}`); } if (this.opponent.deck.length) this.opponent.hand.push(this.opponent.deck.pop()); this.updateUI(); } setTimeout(() => this.nextPhase(), 300); }
+            
+            // シーンフェイズ: ラウンド数に応じたコストのシーンのみセット可能
+            phaseScene() { 
+                const currentRound = this.battleAreas.length + 1; // 次のラウンド数
+                
+                if (this.firstPlayer === 'player') { 
+                    // プレイヤーが先手の場合
+                    const playableScenes = this.getPlayableScenes('player');
+                    if (playableScenes.length && !this.player.scenePlayedThisTurn) { 
+                        this.msg(`シーンセット可（コスト${currentRound}以下）`); 
+                        this.selectMode = 'scene'; 
+                        document.getElementById('btnSetCard').disabled = false; 
+                        document.getElementById('btnEndPhase').disabled = false; 
+                        return; 
+                    }
+                    // プレイヤーがスキップまたはセット不可の場合、相手のターン
+                    this.cpuPlayScene();
+                } else {
+                    // 相手が先手の場合
+                    this.cpuPlayScene();
+                    // その後プレイヤー
+                    const playableScenes = this.getPlayableScenes('player');
+                    if (playableScenes.length && !this.player.scenePlayedThisTurn) { 
+                        this.msg(`シーンセット可（コスト${currentRound}以下）`); 
+                        this.selectMode = 'scene'; 
+                        document.getElementById('btnSetCard').disabled = false; 
+                        document.getElementById('btnEndPhase').disabled = false; 
+                        return; 
+                    }
+                }
+                setTimeout(() => this.nextPhase(), 200); 
+            }
+            
+            // セット可能なシーンカードを取得
+            getPlayableScenes(owner) {
+                const p = owner === 'player' ? this.player : this.opponent;
+                const currentRound = this.battleAreas.length + 1;
+                const currentScene = p.scene;
+                const currentSceneRound = currentScene ? currentScene.round : 0;
+                
+                return p.hand.filter(c => {
+                    if (c.cardType !== 'scene') return false;
+                    // コストがラウンド数以下
+                    if (c.round > currentRound) return false;
+                    // 既存のシーンがある場合、同じかそれ以上のコストが必要
+                    if (currentScene && c.round < currentSceneRound) return false;
+                    return true;
+                });
+            }
+            
+            phaseCharSet() { if (this.firstPlayer === 'player') this.playerCharSetStep(); else this.opponentCharSetStep(); }
+            playerCharSetStep() { const chars = this.player.hand.filter(c => c.cardType !== 'scene' && !c.noSingle); if (!chars.length) { this.endGame('opponent'); return; } this.msg('キャラセット'); this.selectMode = 'char'; document.getElementById('btnSetCard').disabled = false; }
+            opponentCharSetStep() { const chars = this.opponent.hand.filter(c => c.cardType !== 'scene' && !c.noSingle); if (!chars.length) { this.endGame('player'); return; } const card = chars[Math.floor(Math.random()*chars.length)]; this.opponent.hand.splice(this.opponent.hand.findIndex(c => c.uid === card.uid), 1); card.faceDown = true; card.isNew = true; if (this.firstPlayer === 'opponent') { this.battleAreas.push({ pCard:null, oCard:card, pStack:[], oStack:[], pResult:null, oResult:null, pLeveledUp:false, oLeveledUp:false }); this.updateUI(); setTimeout(() => this.playerCharSetStep(), 300); } else { this.battleAreas[this.battleAreas.length - 1].oCard = card; this.updateUI(); setTimeout(() => this.nextPhase(), 300); } }
+            setPlayerChar(card) { this.player.hand.splice(this.player.hand.findIndex(c => c.uid === card.uid), 1); card.faceDown = true; card.isNew = true; if (this.firstPlayer === 'player') { this.battleAreas.push({ pCard:card, oCard:null, pStack:[], oStack:[], pResult:null, oResult:null, pLeveledUp:false, oLeveledUp:false }); this.log(`キャラセット: ${card.name}`); this.updateUI(); setTimeout(() => this.opponentCharSetStep(), 300); } else { this.battleAreas[this.battleAreas.length - 1].pCard = card; this.log(`キャラセット: ${card.name}`); this.updateUI(); setTimeout(() => this.nextPhase(), 300); } }
+            phaseLevelUp() { if (this.firstPlayer === 'player') this.playerLevelUpStep(() => { this.cpuLevelUp(); this.updateUI(); this.nextPhase(); }); else { this.cpuLevelUp(); this.updateUI(); this.playerLevelUpStep(() => this.nextPhase()); } }
+            playerLevelUpStep(cb) { const opts = this.getLevelUpOptions('player'); if (!opts.length) { setTimeout(cb, 200); return; } this.msg('レベルアップ可'); this.levelUpCb = cb; document.getElementById('btnLevelUp').disabled = false; document.getElementById('btnEndPhase').disabled = false; }
+            getLevelUpOptions(side) { const opts = [], hand = side === 'player' ? this.player.hand : this.opponent.hand; for (let i = 0; i < this.battleAreas.length; i++) { const a = this.battleAreas[i]; if (side === 'player' ? a.pLeveledUp : a.oLeveledUp) continue; const base = side === 'player' ? a.pCard : a.oCard, stack = side === 'player' ? a.pStack : a.oStack; if (!base) continue; const all = [base, ...stack]; if (all.length >= 4) continue; const top = all[all.length - 1]; hand.filter(c => c.cardType !== 'scene' && c.charName === top.charName && c.level === top.level + 1).forEach(c => opts.push({ card:c, areaIdx:i, topCard:top })); } return opts; }
+            handleLevelUp() { const opts = this.getLevelUpOptions('player'); if (!opts.length) return; const area = document.getElementById('cardSelectArea'); area.innerHTML = ''; document.getElementById('cardSelectTitle').textContent = 'レベルアップ'; opts.forEach(o => { const wrap = document.createElement('div'); wrap.className = 'card-select-item'; const el = this.createCardEl(o.card, true); el.onclick = () => { area.querySelectorAll('.card').forEach(e => e.classList.remove('selected')); el.classList.add('selected'); this.selectedCard = o; document.getElementById('btnConfirmSelect').disabled = false; }; const lbl = document.createElement('div'); lbl.className = 'card-select-label'; lbl.textContent = `R${o.areaIdx+1}`; wrap.appendChild(el); wrap.appendChild(lbl); area.appendChild(wrap); }); this.selectedCard = null; this.selectCallback = o => this.doLevelUp(o); document.getElementById('btnConfirmSelect').disabled = true; document.getElementById('cardSelectModal').classList.add('active'); }
+            doLevelUp(o) { this.player.hand.splice(this.player.hand.findIndex(c => c.uid === o.card.uid), 1); o.card.faceDown = true; o.card.isNew = true; this.battleAreas[o.areaIdx].pStack.push(o.card); this.battleAreas[o.areaIdx].pLeveledUp = true; this.log(`R${o.areaIdx+1}レベルアップ`); this.updateUI(); const rem = this.getLevelUpOptions('player'); if (rem.length) { document.getElementById('btnLevelUp').disabled = false; document.getElementById('btnEndPhase').disabled = false; } else if (this.levelUpCb) { this.levelUpCb(); this.levelUpCb = null; } }
+            cpuLevelUp() { this.getLevelUpOptions('opponent').forEach(o => { if (Math.random() > 0.6) return; this.opponent.hand.splice(this.opponent.hand.findIndex(c => c.uid === o.card.uid), 1); o.card.faceDown = true; o.card.isNew = true; this.battleAreas[o.areaIdx].oStack.push(o.card); this.battleAreas[o.areaIdx].oLeveledUp = true; }); }
+            
+            phaseOpen() { 
+                for (const a of this.battleAreas) { 
+                    if (a.pCard) a.pCard.faceDown = false; 
+                    if (a.oCard) a.oCard.faceDown = false; 
+                    a.pStack.forEach(c => c.faceDown = false); 
+                    a.oStack.forEach(c => c.faceDown = false); 
+                } 
+                this.updateUI(); 
+                setTimeout(() => this.collectAppearEffects(), 400); 
+            }
+            
+            collectAppearEffects() { 
+                const pEff = [], oEff = []; 
+                for (const a of this.battleAreas) { 
+                    const pAll = a.pCard ? [a.pCard, ...a.pStack] : [];
+                    for (let i = 0; i < pAll.length; i++) {
+                        const card = pAll[i];
+                        if (card.isNew) {
+                            const gradeAtAppear = i + 1;
+                            const effects = this.getTriggeredEffects(card, a, 'player', gradeAtAppear);
+                            pEff.push(...effects);
+                            card.isNew = false;
+                        }
+                    }
+                    
+                    const oAll = a.oCard ? [a.oCard, ...a.oStack] : [];
+                    for (let i = 0; i < oAll.length; i++) {
+                        const card = oAll[i];
+                        if (card.isNew) {
+                            const gradeAtAppear = i + 1;
+                            const effects = this.getTriggeredEffects(card, a, 'opponent', gradeAtAppear);
+                            oEff.push(...effects);
+                            card.isNew = false;
+                        }
+                    }
+                } 
+                
+                this.effectQueue = this.firstPlayer === 'player' ? [...pEff, ...oEff] : [...oEff, ...pEff]; 
+                this.effectQueue.length ? this.resolveEffectQueue() : this.nextPhase(); 
+            }
+            
+            getTriggeredEffects(card, area, owner, stackSize) { 
+                const triggered = []; 
+                if (!card.effects) return triggered; 
+                
+                for (const e of card.effects) { 
+                    if (e.type !== 'triggered') continue; 
+                    
+                    if (e.condition && e.condition.state) {
+                        const requiredGrade = GRADE_MAP[e.condition.state];
+                        if (stackSize !== requiredGrade) continue;
+                    }
+                    
+                    triggered.push({ card, effect: e, area, owner, stackSize }); 
+                } 
+                return triggered; 
+            }
+            
+            resolveEffectQueue() { if (!this.effectQueue.length) { this.updateUI(); this.nextPhase(); return; } const n = this.effectQueue.shift(); this.executeEffect(n, () => setTimeout(() => this.resolveEffectQueue(), 300)); }
+            executeEffect(data, cb) { const { card, effect, area, owner } = data; this.log(`【効果】${card.name}: ${effect.desc}`, true); const a = effect.action; if (a.type === 'bpMod') this.applyBpMod(a, card, area, owner); else if (a.type === 'draw') this.applyDraw(a, owner); else if (a.type === 'gradeUp') this.applyGradeShift(card, area, owner, a.target, 1); else if (a.type === 'gradeDown') this.applyGradeShift(card, area, owner, a.target, -1); this.updateUI(); if (cb) cb(); }
+            applyBpMod(a, src, area, owner) { let t = a.target === 'self' ? src : null; if (a.target === 'opponent') { const oSide = owner === 'player' ? 'opponent' : 'player'; const oAll = oSide === 'player' ? [area.pCard, ...area.pStack] : [area.oCard, ...area.oStack]; t = oAll[oAll.length-1]; } if (t) { t.bpMod = (t.bpMod||0) + a.value; this.log(`${t.name} BP${a.value >= 0 ? '+' : ''}${a.value}`); } }
+            applyDraw(a, owner) { const p = owner === 'player' ? this.player : this.opponent; for (let i = 0; i < (a.value || 1); i++) if (p.deck.length) { const c = p.deck.pop(); p.hand.push(c); if (owner === 'player') this.log(`ドロー: ${c.name}`); } this.updateUI(); }
+            applyGradeShift(src, area, owner, target, dir) { let t = target === 'self' ? src : null; if (target === 'opponent') { const oSide = owner === 'player' ? 'opponent' : 'player'; const oAll = oSide === 'player' ? [area.pCard, ...area.pStack] : [area.oCard, ...area.oStack]; t = oAll[oAll.length-1]; } if (t) { t.gradeShift = (t.gradeShift||0) + dir; this.log(`${t.name} ${dir > 0 ? 'グレードアップ' : 'グレードダウン'}`); } }
+            phaseActivate() { this.msg('効果起動フェイズ'); if (this.firstPlayer === 'opponent') { this.cpuActivate(); this.updateUI(); } this.playerActivateStep(() => { if (this.firstPlayer === 'player') { this.cpuActivate(); this.updateUI(); } this.nextPhase(); }); }
+            playerActivateStep(cb) { const effs = this.getActivatableEffects('player'); if (!effs.length) { setTimeout(cb, 200); return; } this.msg('効果発動可'); this.activateCb = cb; document.getElementById('btnActivate').disabled = false; document.getElementById('btnEndPhase').disabled = false; }
+            getActivatableEffects(side) { const effs = []; for (const a of this.battleAreas) { const base = side === 'player' ? a.pCard : a.oCard, stack = side === 'player' ? a.pStack : a.oStack; if (!base) continue; const all = [base, ...stack], top = all[all.length-1]; if (top.faceDown) continue; if (!top.effects || !top.effects.length) continue; for (const e of top.effects) { if (e.type !== 'activated') continue; if (e.condition && e.condition.state) { const req = GRADE_MAP[e.condition.state]; if (all.length !== req) continue; } const key = `${top.uid}_${e.desc}`; const used = this.activatedEffectsThisTurn.get(key) || 0; if (used >= (e.usesPerTurn || 1)) continue; if (!this.canPayCost(e.cost, side)) continue; effs.push({ card:top, effect:e, area:a, owner:side, stackSize:all.length }); } } return effs; }
+            canPayCost(cost, side) { if (!cost) return true; const p = side === 'player' ? this.player : this.opponent; if (cost.type === 'discard') return p.hand.length >= cost.value; if (cost.type === 'mill') return p.deck.length >= cost.value; return true; }
+            handleActivate() { const effs = this.getActivatableEffects('player'); if (!effs.length) { this.msg('発動可能な効果がありません'); return; } const choices = document.getElementById('effectChoices'); choices.innerHTML = ''; effs.forEach(e => { const item = document.createElement('div'); item.className = 'effect-choice'; let costText = ''; if (e.effect.cost?.type === 'discard') costText = `コスト: 手札${e.effect.cost.value}枚捨て`; if (e.effect.cost?.type === 'mill') costText = `コスト: 山札${e.effect.cost.value}枚捨て`; item.innerHTML = `<div class="effect-name">${e.card.name}</div><div class="effect-desc">${e.effect.desc}</div>${costText ? `<div class="effect-cost">${costText}</div>` : ''}`; item.onclick = () => { choices.querySelectorAll('.effect-choice').forEach(el => el.classList.remove('selected')); item.classList.add('selected'); this.pendingActivation = e; document.getElementById('btnConfirmEffect').disabled = false; }; choices.appendChild(item); }); this.pendingActivation = null; document.getElementById('btnConfirmEffect').disabled = true; document.getElementById('effectModal').classList.add('active'); }
+            confirmEffect() { if (!this.pendingActivation) return; document.getElementById('effectModal').classList.remove('active'); const e = this.pendingActivation; this.pendingActivation = null; if (e.effect.cost?.type === 'discard') this.showDiscardModal(e.effect.cost.value, () => this.executeActivatedEffect(e)); else if (e.effect.cost?.type === 'mill') { this.payMillCost(e.effect.cost.value, 'player'); this.executeActivatedEffect(e); } else this.executeActivatedEffect(e); }
+            payMillCost(count, owner) { const p = owner === 'player' ? this.player : this.opponent; for (let i = 0; i < count; i++) if (p.deck.length) { const c = p.deck.pop(); p.discard.push(c); if (owner === 'player') this.log(`山札から捨て: ${c.name}`); } }
+            showDiscardModal(count, cb) { const area = document.getElementById('discardArea'); area.innerHTML = ''; document.getElementById('discardTitle').textContent = `手札を${count}枚捨てる`; this.discardSelection = []; this.discardCallback = cb; this.player.hand.forEach((c, idx) => { const el = this.createCardEl(c, true); el.onclick = () => { if (this.discardSelection.includes(idx)) { this.discardSelection = this.discardSelection.filter(i => i !== idx); el.classList.remove('selected'); } else if (this.discardSelection.length < count) { this.discardSelection.push(idx); el.classList.add('selected'); } document.getElementById('btnConfirmDiscard').disabled = this.discardSelection.length !== count; }; area.appendChild(el); }); document.getElementById('btnConfirmDiscard').disabled = true; document.getElementById('discardModal').classList.add('active'); }
+            confirmDiscard() { document.getElementById('discardModal').classList.remove('active'); this.discardSelection.sort((a,b) => b-a).forEach(idx => { const card = this.player.hand.splice(idx, 1)[0]; this.player.discard.push(card); this.log(`捨て: ${card.name}`); }); this.updateUI(); if (this.discardCallback) { this.discardCallback(); this.discardCallback = null; } }
+            cancelDiscard() { document.getElementById('discardModal').classList.remove('active'); this.discardSelection = []; this.discardCallback = null; }
+            executeActivatedEffect(e) { const key = `${e.card.uid}_${e.effect.desc}`; this.activatedEffectsThisTurn.set(key, (this.activatedEffectsThisTurn.get(key)||0) + 1); this.log(`【起動】${e.card.name}: ${e.effect.desc}`, true); const a = e.effect.action; if (a.type === 'bpMod') this.applyBpMod(a, e.card, e.area, e.owner); else if (a.type === 'draw') this.applyDraw(a, e.owner); else if (a.type === 'gradeUp') this.applyGradeShift(e.card, e.area, e.owner, a.target, 1); else if (a.type === 'gradeDown') this.applyGradeShift(e.card, e.area, e.owner, a.target, -1); this.updateUI(); const rem = this.getActivatableEffects('player'); if (rem.length) { document.getElementById('btnActivate').disabled = false; document.getElementById('btnEndPhase').disabled = false; } else if (this.activateCb) { this.activateCb(); this.activateCb = null; } }
+            cancelEffect() { document.getElementById('effectModal').classList.remove('active'); this.pendingActivation = null; }
+            cpuActivate() { this.getActivatableEffects('opponent').forEach(e => { if (Math.random() > 0.5) return; if (e.effect.cost?.type === 'discard') { if (this.opponent.hand.length >= e.effect.cost.value) for (let i = 0; i < e.effect.cost.value; i++) this.opponent.discard.push(this.opponent.hand.pop()); else return; } if (e.effect.cost?.type === 'mill') this.payMillCost(e.effect.cost.value, 'opponent'); const key = `${e.card.uid}_${e.effect.desc}`; this.activatedEffectsThisTurn.set(key, (this.activatedEffectsThisTurn.get(key)||0) + 1); this.log(`【相手起動】${e.card.name}`, true); const a = e.effect.action; if (a.type === 'bpMod') this.applyBpMod(a, e.card, e.area, e.owner); else if (a.type === 'draw') this.applyDraw(a, e.owner); else if (a.type === 'gradeUp') this.applyGradeShift(e.card, e.area, e.owner, a.target, 1); else if (a.type === 'gradeDown') this.applyGradeShift(e.card, e.area, e.owner, a.target, -1); }); }
+            phaseBattle() { for (let i = 0; i < this.battleAreas.length; i++) { const a = this.battleAreas[i]; if (!a.pCard || !a.oCard) continue; const pBP = this.calcBP(a, 'player'), oBP = this.calcBP(a, 'opponent'); if (pBP > oBP) { a.pResult = 'win'; a.oResult = 'lose'; } else if (pBP < oBP) { a.pResult = 'lose'; a.oResult = 'win'; } else { a.pResult = 'draw'; a.oResult = 'draw'; } this.log(`R${i+1}: ${pBP} vs ${oBP}`); } this.player.wins = this.battleAreas.filter(a => a.pResult === 'win').length; this.opponent.wins = this.battleAreas.filter(a => a.oResult === 'win').length; const last = this.battleAreas[this.battleAreas.length - 1]; if (last?.pResult === 'win') this.firstPlayer = 'player'; else if (last?.oResult === 'win') this.firstPlayer = 'opponent'; document.getElementById('firstPlayer').textContent = this.firstPlayer === 'player' ? 'あなた' : '相手'; this.updateUI(); setTimeout(() => { if (!this.checkWin()) this.nextPhase(); }, 700); }
+            calcBP(a, side) { const base = side === 'player' ? a.pCard : a.oCard, stack = side === 'player' ? a.pStack : a.oStack; if (!base) return 0; const all = [base, ...stack], top = all[all.length-1]; if (!top.bp) return 0; let baseGrade = all.length, gradeShift = top.gradeShift || 0; if (top.effects) for (const e of top.effects) { if (e.type === 'continuous' && e.action?.type === 'tripleBoost') { if (this.hasTripleElsewhere(a, side) && all.length === 1) gradeShift += 1; } } let grade = Math.max(1, Math.min(4, baseGrade + gradeShift)); const keys = ['s','d','t','q']; let bp = top.bp[keys[grade-1]]; if (bp === null) for (let i = grade-1; i < 4; i++) if (top.bp[keys[i]] !== null) { bp = top.bp[keys[i]]; break; } if (bp === null) bp = 0; bp += top.bpMod || 0; if (top.effects) for (const e of top.effects) { if (e.type !== 'continuous') continue; if (e.condition?.state && all.length !== GRADE_MAP[e.condition.state]) continue; if (e.action?.type === 'bpMod' && e.action.target === 'self') bp += e.action.value; } const owner = side === 'player' ? this.player : this.opponent; if (owner.scene?.effects) for (const e of owner.scene.effects) { if (e.type !== 'continuous' || e.action?.type !== 'bpMod') continue; if (e.action.target === 'ownHeroes' && top.cardType === 'hero') bp += e.action.value; else if (e.action.target === 'ownMonsters' && top.cardType === 'monster') bp += e.action.value; else if (e.action.target === 'ownAll' || e.action.target === 'all') bp += e.action.value; } return Math.max(0, bp); }
+            hasTripleElsewhere(currentArea, side) { for (const a of this.battleAreas) { if (a === currentArea) continue; const base = side === 'player' ? a.pCard : a.oCard, stack = side === 'player' ? a.pStack : a.oStack; if (base) { const all = [base, ...stack]; if (all.length >= 3) return true; } } return false; }
+            checkWin() { if (this.player.wins >= 3) { this.endGame('player'); return true; } if (this.opponent.wins >= 3) { this.endGame('opponent'); return true; } return false; }
+            endGame(w) { document.getElementById('resultTitle').textContent = w === 'player' ? '🎉 勝利！' : '💔 敗北'; document.getElementById('resultTitle').style.color = w === 'player' ? '#4caf50' : '#f44336'; document.getElementById('resultMessage').textContent = `${this.player.wins} - ${this.opponent.wins}`; document.getElementById('resultModal').classList.add('active'); }
+            handleSetCard() { 
+                if (this.selectMode === 'scene') { 
+                    const cards = this.getPlayableScenes('player');
+                    this.openSelectModal('シーン選択', cards, c => { 
+                        this.setPlayerScene(c); 
+                        this.player.scenePlayedThisTurn = true;
+                        this.nextPhase(); 
+                    }); 
+                } else if (this.selectMode === 'char') { 
+                    const cards = this.player.hand.filter(c => c.cardType !== 'scene' && !c.noSingle); 
+                    this.openSelectModal('キャラクター選択', cards, c => this.setPlayerChar(c)); 
+                } 
+            }
+            
+            // シーンセット処理（ルール反映）
+            setPlayerScene(c) { 
+                this.player.hand.splice(this.player.hand.findIndex(x => x.uid === c.uid), 1); 
+                
+                // 既存のシーンがあれば捨て札へ
+                if (this.player.scene) {
+                    this.player.discard.push(this.player.scene);
+                    this.log(`シーン破棄: ${this.player.scene.name}`);
+                }
+                
+                this.player.scene = c; 
+                this.log(`シーンセット: ${c.name}`); 
+                
+                // シーンセット時に1枚ドロー（ルール6.2.1）
+                if (this.player.deck.length) { 
+                    const d = this.player.deck.pop(); 
+                    this.player.hand.push(d); 
+                    this.log(`シーンボーナス ドロー: ${d.name}`); 
+                } 
+                
+                this.updateUI(); 
+            }
+            
+            // CPUのシーンプレイ
+            cpuPlayScene() { 
+                if (this.opponent.scenePlayedThisTurn) return;
+                
+                const playableScenes = this.getPlayableScenes('opponent');
+                if (playableScenes.length && Math.random() > 0.3) { 
+                    const c = playableScenes[Math.floor(Math.random()*playableScenes.length)]; 
+                    this.opponent.hand.splice(this.opponent.hand.findIndex(x => x.uid === c.uid), 1); 
+                    
+                    // 既存のシーンがあれば捨て札へ
+                    if (this.opponent.scene) {
+                        this.opponent.discard.push(this.opponent.scene);
+                    }
+                    
+                    this.opponent.scene = c; 
+                    this.log(`相手シーンセット: ${c.name}`);
+                    
+                    // シーンセット時に1枚ドロー
+                    if (this.opponent.deck.length) {
+                        this.opponent.hand.push(this.opponent.deck.pop());
+                    }
+                    
+                    this.opponent.scenePlayedThisTurn = true;
+                    this.updateUI();
+                } 
+            }
+            
+            openSelectModal(title, cards, cb) { const area = document.getElementById('cardSelectArea'); area.innerHTML = ''; document.getElementById('cardSelectTitle').textContent = title; cards.forEach(c => { const el = this.createCardEl(c, true); el.onclick = () => { area.querySelectorAll('.card').forEach(e => e.classList.remove('selected')); el.classList.add('selected'); this.selectedCard = c; document.getElementById('btnConfirmSelect').disabled = false; }; area.appendChild(el); }); this.selectedCard = null; this.selectCallback = cb; document.getElementById('btnConfirmSelect').disabled = true; document.getElementById('cardSelectModal').classList.add('active'); }
+            confirmCardSelect() { if (!this.selectedCard || !this.selectCallback) return; document.getElementById('cardSelectModal').classList.remove('active'); const cb = this.selectCallback, c = this.selectedCard; this.selectedCard = null; this.selectCallback = null; cb(c); }
+            cancelCardSelect() { document.getElementById('cardSelectModal').classList.remove('active'); this.selectedCard = null; this.selectCallback = null; }
+            createCardEl(c, show) { const el = document.createElement('div'); el.className = `card ${c.cardType}`; if (c.faceDown && !show) { el.innerHTML = '<div class="card-back"></div>'; return el; } let icon = ''; if (c.effects?.length) { if (c.effects.some(e => e.type === 'triggered')) icon += '<span class="effect-triggered">⚡</span>'; if (c.effects.some(e => e.type === 'continuous')) icon += '<span class="effect-continuous">◆</span>'; if (c.effects.some(e => e.type === 'activated')) icon += '<span class="effect-activated">★</span>'; } if (c.cardType === 'scene') el.innerHTML = `<div class="card-front"><div class="card-header">コスト${c.round}</div><div class="card-body"><div class="card-name">${c.name}</div></div></div>`; else { const bpS = c.bp?.s !== null ? c.bp.s : '-', bpD = c.bp?.d !== null ? c.bp.d : '-'; el.innerHTML = `<div class="card-front"><div class="card-header">Lv${c.level}</div><div class="card-body"><div class="card-name">${c.name}</div><div class="card-type">${c.type}</div></div><div class="card-footer"><span class="bp-value">S${bpS}</span><span class="bp-value">D${bpD}</span></div>${icon ? `<div class="card-effect-icon">${icon}</div>` : ''}</div>`; } if (c.gradeShift) { const ind = document.createElement('div'); ind.className = 'grade-indicator'; ind.textContent = `${c.gradeShift > 0 ? '+' : ''}${c.gradeShift}G`; el.appendChild(ind); } return el; }
+            updateUI() { 
+                document.getElementById('playerDeck').textContent = this.player.deck.length; 
+                document.getElementById('playerHand').textContent = this.player.hand.length; 
+                document.getElementById('opponentDeck').textContent = this.opponent.deck.length; 
+                document.getElementById('opponentHand').textContent = this.opponent.hand.length; 
+                document.getElementById('playerWinCount').textContent = this.player.wins; 
+                document.getElementById('opponentWinCount').textContent = this.opponent.wins; 
+                document.getElementById('roundCount').textContent = this.battleAreas.length; 
+                this.renderHand('playerHandArea', this.player.hand, true); 
+                this.renderHand('opponentHandArea', this.opponent.hand, false); 
+                this.renderBattleAreas(); 
+                this.renderScene('playerSceneSlot', this.player.scene, 'playerSceneRound'); 
+                this.renderScene('opponentSceneSlot', this.opponent.scene, 'opponentSceneRound'); 
+            }
+            renderHand(id, hand, show) { const a = document.getElementById(id); a.innerHTML = ''; hand.forEach(c => a.appendChild(this.createCardEl(c, show))); }
+            renderBattleAreas() { const cont = document.getElementById('battleAreas'); cont.innerHTML = ''; if (!this.battleAreas.length) { cont.innerHTML = '<div style="color:#666;padding:20px;">バトルエリアなし</div>'; return; } this.battleAreas.forEach((a, i) => { const el = document.createElement('div'); el.className = 'battle-area' + (i === this.battleAreas.length - 1 ? ' active' : ''); el.innerHTML = `<div class="round-number">R${i+1}</div>`; const oSlot = document.createElement('div'); oSlot.className = 'battle-slot opponent'; if (a.oCard) { const all = [a.oCard, ...a.oStack], top = all[all.length-1]; const cardEl = this.createCardEl(top, !top.faceDown); if (a.oResult === 'lose' || a.oResult === 'draw') cardEl.classList.add('horizontal'); if (all.length > 1) { const ind = document.createElement('div'); ind.className = 'stack-indicator'; ind.textContent = all.length; cardEl.appendChild(ind); } oSlot.appendChild(cardEl); if (!top.faceDown) { const bp = document.createElement('div'); bp.className = 'bp-display'; bp.textContent = `BP:${this.calcBP(a, 'opponent')}`; oSlot.appendChild(bp); } } else oSlot.innerHTML = '<span style="color:#666">待機</span>'; el.appendChild(oSlot); el.innerHTML += '<div class="vs-indicator">VS</div>'; const pSlot = document.createElement('div'); pSlot.className = 'battle-slot self'; if (a.pCard) { const all = [a.pCard, ...a.pStack], top = all[all.length-1]; const cardEl = this.createCardEl(top, !top.faceDown); if (a.pResult === 'lose' || a.pResult === 'draw') cardEl.classList.add('horizontal'); if (all.length > 1) { const ind = document.createElement('div'); ind.className = 'stack-indicator'; ind.textContent = all.length; cardEl.appendChild(ind); } pSlot.appendChild(cardEl); if (!top.faceDown) { const bp = document.createElement('div'); bp.className = 'bp-display'; bp.textContent = `BP:${this.calcBP(a, 'player')}`; pSlot.appendChild(bp); } } else pSlot.innerHTML = '<span style="color:#666">待機</span>'; el.appendChild(pSlot); if (a.pResult) { const res = document.createElement('div'); res.className = `battle-result ${a.pResult}`; res.textContent = a.pResult === 'win' ? '勝' : a.pResult === 'lose' ? '負' : '分'; el.appendChild(res); } cont.appendChild(el); }); }
+            renderScene(slotId, scene, labelId) { 
+                const slot = document.getElementById(slotId); 
+                const label = document.getElementById(labelId);
+                if (scene) { 
+                    slot.innerHTML = ''; 
+                    slot.classList.add('has-card'); 
+                    const el = this.createCardEl(scene, true); 
+                    el.style.width = '90px'; 
+                    el.style.height = '65px'; 
+                    slot.appendChild(el); 
+                    if (label) label.textContent = `コスト${scene.round}`;
+                } else { 
+                    slot.innerHTML = '<span style="color:#666">なし</span>'; 
+                    slot.classList.remove('has-card'); 
+                    if (label) label.textContent = '';
+                } 
+            }
+            updatePhaseUI() { const names = { start:'スタート', draw:'ドロー', scene:'シーン', charSet:'キャラセット', levelUp:'レベルアップ', open:'オープン', activate:'効果起動', battle:'バトル', end:'エンド' }; document.getElementById('phaseIndicator').textContent = names[this.phase] || this.phase; }
+            disableAllButtons() { ['btnSetCard','btnLevelUp','btnActivate','btnEndPhase'].forEach(id => document.getElementById(id).disabled = true); }
+            msg(t) { document.getElementById('gameMessage').textContent = t; }
+            log(t, isEffect = false) { this.logs.push(t); const el = document.getElementById('gameLog'); const e = document.createElement('div'); e.className = 'log-entry' + (isEffect ? ' effect' : ''); e.textContent = t; el.insertBefore(e, el.firstChild); }
+            toggleLog() { const el = document.getElementById('logArea'); el.style.display = el.style.display === 'none' ? 'block' : 'none'; }
+        }
+
+        const game = new Game();
+        deckBuilder.updateForm(); deckBuilder.updatePreview();
+    </script>
+</body>
+</html>
